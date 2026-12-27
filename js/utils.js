@@ -33,3 +33,12 @@ export const byDue = (a, b) =>
   (a.time || '99').localeCompare(b.time || '99') ||
   RANK[a.priority] - RANK[b.priority] ||
   a.createdAt.localeCompare(b.createdAt);
+
+export const daysBetween = (from, to) => Math.round((parseISO(to) - parseISO(from)) / 864e5);
+/** "hoje", "amanhã", "em 5 dias", "há 2 dias" */
+export function relDay(iso, today = todayISO()) {
+  const n = daysBetween(today, iso);
+  return n === 0 ? 'hoje' : n === 1 ? 'amanhã' : n === -1 ? 'ontem' : n > 0 ? `em ${n} dias` : `há ${-n} dias`;
+}
+export const toMinutes = t => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+export const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;

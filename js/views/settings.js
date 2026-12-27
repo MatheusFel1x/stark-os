@@ -8,29 +8,28 @@ export const install = { prompt: null };
 export function render() {
   const s = store.state.settings;
   const select = (name, value, options) => html`<select name="${name}">${options.map(([v, l]) => html`<option value="${v}" ${v === value ? 'selected' : ''}>${l}</option>`)}</select>`;
+  const standalone = matchMedia('(display-mode: standalone)').matches;
   return html`<div class="settings">
-  <form class="panel" data-settings>
-    <h3>Perfil e aparência</h3>
+  <section><h3>Perfil e aparência</h3><form class="panel" data-settings>
     <label>Nome de exibição<input name="name" maxlength="40" value="${s.name}" autocomplete="off"></label>
-    <label>Tema${select('theme', s.theme, [['dark', 'Escuro'], ['light', 'Claro'], ['system', 'Seguir o aparelho']])}</label>
-    <label>Cor de destaque${select('accent', s.accent, [['cyan', 'Ciano'], ['blue', 'Azul']])}</label>
+    <div class="row"><label>Tema${select('theme', s.theme, [['dark', 'Escuro'], ['light', 'Claro'], ['system', 'Do aparelho']])}</label>
+    <label>Destaque${select('accent', s.accent, [['cyan', 'Ciano'], ['blue', 'Azul']])}</label></div>
     <label>Formato de data${select('dateFormat', s.dateFormat, [['dmy', 'DD/MM/AAAA'], ['mdy', 'MM/DD/AAAA'], ['ymd', 'AAAA-MM-DD']])}</label>
-    <label class="inline"><input type="checkbox" name="motion" ${s.motion ? 'checked' : ''}> Animações sutis</label>
+    <label class="inline"><input type="checkbox" name="motion" ${s.motion ? 'checked' : ''}> Animações</label>
     <button class="btn primary">Salvar ajustes</button>
-  </form>
-  <section class="panel"><h3>Backup</h3>
-    <p>Seus dados ficam somente neste aparelho. O arquivo de backup não é criptografado: guarde-o em local seguro.</p>
-    <p class="meta">Último backup: ${s.lastBackup ? formatDate(s.lastBackup, s.dateFormat) : 'nunca'}</p>
-    <button class="btn primary" data-export>Exportar dados</button>
-    <button class="btn" data-import>Importar backup</button>
-    <input type="file" accept=".json,application/json" hidden data-file></section>
-  <section class="panel"><h3>Aplicativo</h3>
+  </form></section>
+  <section><h3>Seus dados</h3><div class="panel">
+    <p>Tudo fica somente neste aparelho. Último backup: ${s.lastBackup ? formatDate(s.lastBackup, s.dateFormat) : 'nunca'}.</p>
+    <div class="action"><div><strong>Exportar</strong><p>Baixa um arquivo com seus dados, sem criptografia.</p></div><button class="btn primary" data-export>Exportar dados</button></div>
+    <div class="action"><div><strong>Importar</strong><p>Mescla ou substitui usando um arquivo de backup.</p></div><button class="btn" data-import>Importar backup</button></div>
+    <input type="file" accept=".json,application/json" hidden data-file></div></section>
+  <section><h3>Aplicativo</h3><div class="panel">
     ${install.prompt ? html`<button class="btn primary" data-install>Instalar STARK OS</button>`
-      : html`<p>${matchMedia('(display-mode: standalone)').matches ? 'O app está instalado neste aparelho.' : 'Para instalar no Android: menu ⋮ do Chrome, depois "Instalar app" ou "Adicionar à tela inicial".'}</p>`}
-    <p class="meta" data-storage></p><p class="meta">STARK OS 1.0.0</p></section>
-  <section class="panel dangerzone"><h3>Zona de risco</h3>
-    <p>Apaga tarefas, compromissos, projetos, objetivos e ajustes deste aparelho.</p>
-    <button class="btn danger" data-wipe>Apagar todos os dados</button></section>
+      : html`<p>${standalone ? 'O app está instalado neste aparelho.' : 'Para instalar no Android: menu ⋮ do Chrome, depois "Instalar app".'}</p>`}
+    <p data-storage></p><p>STARK OS 1.5.0</p></div></section>
+  <section class="danger-zone"><h3>Zona de risco</h3><div class="panel">
+    <div class="action"><div><strong>Apagar tudo</strong><p>Remove tarefas, compromissos, projetos, objetivos e ajustes. Sem volta.</p></div>
+    <button class="btn danger" data-wipe>Apagar todos os dados</button></div></div></section>
   </div>`;
 }
 
@@ -71,7 +70,7 @@ export function mount(root) {
   });
   const file = root.querySelector('[data-file]');
   file.onchange = async () => { if (!file.files[0]) return; try { await doImport(file.files[0]); } catch (err) { report(err); } file.value = ''; };
-  root.onclick = async e => {
+  root.addEventListener('click', async e => {
     try {
       if (e.target.closest('[data-export]')) await doExport();
       if (e.target.closest('[data-import]')) file.click();
@@ -80,7 +79,7 @@ export function mount(root) {
         await store.wipe(); toast('Todos os dados foram apagados');
       }
     } catch (err) { report(err); }
-  };
+  });
   navigator.storage?.persisted?.().then(p => {
     const el = root.querySelector('[data-storage]');
     if (el) el.textContent = p ? 'Armazenamento protegido contra limpeza automática.' : 'O navegador pode limpar os dados se faltar espaço. Instale o app e faça backups.';

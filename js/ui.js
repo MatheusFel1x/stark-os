@@ -16,9 +16,16 @@ const PATHS = {
   plus: '<path d="M12 5v14M5 12h14"/>', check: '<path d="M5 12l5 5 9-10"/>',
   left: '<path d="M15 6l-6 6 6 6"/>', right: '<path d="M9 6l6 6-6 6"/>', x: '<path d="M6 6l12 12M18 6 6 18"/>'
 };
+export const mark = () => new Safe('<svg class="mark" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 8 86 29V71L50 92 14 71V29Z" fill="none" stroke="var(--accent)" stroke-width="7" stroke-linejoin="round"/><path d="M50 30 69 67 50 58 31 67Z" fill="var(--accent-2)"/></svg>');
+
+export function ring(percent, label = 'Progresso') {
+  const c = 2 * Math.PI * 42;
+  return new Safe(`<svg class="ring" viewBox="0 0 100 100" role="img" aria-label="${label}: ${percent}%"><circle class="track" cx="50" cy="50" r="42"/>${percent ? `<circle class="value" cx="50" cy="50" r="42" stroke-dasharray="${c * percent / 100} ${c}"/>` : ''}<text x="50" y="52">${percent}%</text></svg>`);
+}
+
 export const icon = n => new Safe(`<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${PATHS[n]}</svg>`);
 
-export function toast(message, { error = false, action, label } = {}) {
+export function toast(message, { error = false, action, label, timeout } = {}) {
   const el = document.createElement('div');
   el.className = 'toast' + (error ? ' error' : '');
   el.setAttribute('role', error ? 'alert' : 'status');
@@ -31,7 +38,7 @@ export function toast(message, { error = false, action, label } = {}) {
   }
   const host = document.querySelector('dialog[open]') || document.getElementById('toasts');
   host.append(el);
-  if (!action) setTimeout(() => el.remove(), error ? 6000 : 2500);
+  if (timeout || !action) setTimeout(() => el.remove(), timeout || (error ? 6000 : 2500));
 }
 export const report = err => { console.error(err); toast(err?.name === 'QuotaExceededError' ? 'Armazenamento cheio. Libere espaço no aparelho.' : err?.message || 'Algo deu errado.', { error: true }); };
 

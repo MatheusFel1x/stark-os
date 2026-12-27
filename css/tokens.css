@@ -1,0 +1,25 @@
+/* Design System STARK OS: única fonte de cores, tipografia, espaços, raios e sombras. */
+@font-face{font-family:Barlow;font-weight:400;font-display:swap;src:url(../fonts/barlow-400.woff2) format("woff2")}
+@font-face{font-family:Barlow;font-weight:500;font-display:swap;src:url(../fonts/barlow-500.woff2) format("woff2")}
+@font-face{font-family:Barlow;font-weight:600;font-display:swap;src:url(../fonts/barlow-600.woff2) format("woff2")}
+@font-face{font-family:"Barlow SC";font-weight:500;font-display:swap;src:url(../fonts/barlow-sc-500.woff2) format("woff2")}
+@font-face{font-family:"Barlow SC";font-weight:600;font-display:swap;src:url(../fonts/barlow-sc-600.woff2) format("woff2")}
+:root{
+  --bg:#0b101a;--surface:#121a29;--raised:#1a2538;--line:#26344f;--line-strong:#5f7299;
+  --text:#e9eef8;--muted:#97a6c3;
+  --blue:#4c7dff;--cyan:#3de3f2;--accent:var(--cyan);--accent-2:var(--blue);--on-accent:#04121c;
+  --bad:#ff7a88;--warn:#f6bd55;--ok:#46d9a0;
+  --font:Barlow,system-ui,sans-serif;--font-display:"Barlow SC",Barlow,system-ui,sans-serif;
+  --fs-xs:.8125rem;--fs-s:.9rem;--fs-m:1.0625rem;--fs-l:1.3rem;--fs-xl:1.65rem;--fs-2xl:2.25rem;
+  --s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:24px;--s6:32px;
+  --r1:6px;--r2:10px;--r3:16px;--cut:14px;
+  --shadow:0 10px 30px rgb(0 0 0/.35);--ease:cubic-bezier(.2,.8,.2,1);--touch:44px;
+  color-scheme:dark;
+}
+[data-accent=blue]{--accent:#7aa2ff;--accent-2:var(--cyan)}
+[data-theme=light]{
+  --bg:#eef2f9;--surface:#fff;--raised:#e6ecf6;--line:#d3dceb;--line-strong:#6d7d9b;
+  --text:#0f1a2e;--muted:#4a5874;--blue:#2456d6;--cyan:#066b85;--on-accent:#fff;
+  --bad:#b4213a;--warn:#855400;--ok:#06704a;--shadow:0 10px 30px rgb(20 40 80/.14);color-scheme:light;
+}
+[data-theme=light][data-accent=blue]{--accent:#2456d6;--accent-2:#066b85}

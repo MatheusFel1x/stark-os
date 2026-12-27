@@ -1,12 +1,17 @@
 // Formulários de criação e edição.
 import * as store from './store.js';
 import { html, openDialog, confirmDialog, toast, report } from './ui.js';
+import { addDays } from './utils.js';
 
 const field = (label, control) => html`<label>${label}${control}</label>`;
-const input = (name, type, value, extra = '') => html`<input name="${name}" type="${type}" value="${value ?? ''}" ${extra}>`;
+const input = (name, type, value, extra = '') => // extra: só html`` (atributos fixos)
+  html`<input name="${name}" type="${type}" value="${value ?? ''}" ${extra}>`;
 const area = (name, value) => html`<textarea name="${name}" rows="3" maxlength="4000">${value ?? ''}</textarea>`;
 const select = (name, value, options) => html`<select name="${name}">${options.map(([v, l]) =>
   html`<option value="${v}" ${v === value ? 'selected' : ''}>${l}</option>`)}</select>`;
+
+const segmented = (name, legend, value, options) => html`<fieldset><legend>${legend}</legend><div class="seg">${options.map(([v, l]) =>
+  html`<label><input type="radio" name="${name}" value="${v}" ${v === value ? 'checked' : ''}>${l}</label>`)}</div></fieldset>`;
 
 export const LABELS = {
   priority: { low: 'Baixa', medium: 'Média', high: 'Alta' },
@@ -24,10 +29,21 @@ function form({ collection, record, noun, fields, canDelete = true, transform = 
     <button type="button" class="btn" data-close>Cancelar</button><button class="btn primary">Salvar</button></div></form>`);
   const f = dlg.el.querySelector('form');
   const button = f.querySelector('.primary');
+  f.addEventListener('click', e => {
+    const chip = e.target.closest('[data-date]');
+    if (!chip) return;
+    const n = chip.dataset.date;
+    f.elements.date.value = n === '' ? '' : addDays(store.today(), Number(n));
+    if (n === '') f.elements.time.value = '';
+    f.dispatchEvent(new Event('input', { bubbles: true })); // conta como alteração não salva
+  });
+  if (!editing) f.querySelector('input:not([readonly])')?.focus();
   f.addEventListener('submit', async e => {
     e.preventDefault();
     if (button.disabled) return;
     button.disabled = true;
+    button.textContent = 'Salvando…';
+    f.querySelector('.formerror').textContent = '';
     try {
       // lê o registro atual, para não sobrescrever mudanças feitas enquanto o formulário estava aberto
       const current = editing ? store.get(collection, id) : record;
@@ -36,8 +52,9 @@ function form({ collection, record, noun, fields, canDelete = true, transform = 
       dlg.close();
       toast('Salvo');
     } catch (err) {
-      f.querySelector('.formerror').textContent = err.message;
+      f.querySelector('.formerror').textContent = err.message || 'Não foi possível salvar.';
       button.disabled = false;
+      button.textContent = 'Salvar';
     }
   });
   f.querySelector('[data-delete]')?.addEventListener('click', async () => {
@@ -50,17 +67,18 @@ function form({ collection, record, noun, fields, canDelete = true, transform = 
 export function taskForm(record = {}) {
   const projects = [['', 'Sem projeto'], ...store.state.projects.map(p => [p.id, p.name])];
   form({ collection: 'tasks', record, noun: 'tarefa', fields: [
-    field('Título', input('title', 'text', record.title, 'maxlength="140" autocomplete="off"')),
+    field('Título', input('title', 'text', record.title, html`maxlength="140" autocomplete="off"`)),
     field('Descrição', area('description', record.description)),
-    field('Prioridade', select('priority', record.priority || 'medium', opts('priority'))),
+    segmented('priority', 'Prioridade', record.priority || 'medium', opts('priority')),
     html`<div class="row">${field('Data', input('date', 'date', record.date))}${field('Horário', input('time', 'time', record.time))}</div>`,
+    html`<div class="quickdates"><button type="button" class="chip" data-date="0">Hoje</button><button type="button" class="chip" data-date="1">Amanhã</button><button type="button" class="chip" data-date="">Sem data</button></div>`,
     field('Projeto', select('projectId', record.projectId || '', projects))
   ] });
 }
 
 export function eventForm(record = {}) {
   form({ collection: 'events', record, noun: 'compromisso', fields: [
-    field('Título', input('title', 'text', record.title, 'maxlength="140" autocomplete="off"')),
+    field('Título', input('title', 'text', record.title, html`maxlength="140" autocomplete="off"`)),
     field('Data', input('date', 'date', record.date || store.today())),
     html`<div class="row">${field('Início', input('start', 'time', record.start || '09:00'))}${field('Término', input('end', 'time', record.end || '10:00'))}</div>`,
     field('Descrição', area('description', record.description))
@@ -69,7 +87,7 @@ export function eventForm(record = {}) {
 
 export function projectForm(record = {}) {
   form({ collection: 'projects', record, noun: 'projeto', canDelete: record.id !== store.STARK_ID, fields: [
-    field('Nome', input('name', 'text', record.name, `maxlength="80" autocomplete="off" ${record.id === store.STARK_ID ? 'readonly' : ''}`)),
+    field('Nome', input('name', 'text', record.name, html`maxlength="80" autocomplete="off" ${record.id === store.STARK_ID ? 'readonly' : ''}`)),
     field('Descrição', area('description', record.description)),
     html`<div class="row">${field('Status', select('status', record.status || 'active', opts('project')))}${field('Cor', input('color', 'color', record.color || '#3b82f6'))}</div>`,
     field('Prazo (opcional)', input('deadline', 'date', record.deadline))
@@ -78,7 +96,7 @@ export function projectForm(record = {}) {
 
 export function goalForm(record = {}) {
   form({ collection: 'goals', record, noun: 'objetivo', fields: [
-    field('Título', input('title', 'text', record.title, 'maxlength="140" autocomplete="off"')),
+    field('Título', input('title', 'text', record.title, html`maxlength="140" autocomplete="off"`)),
     field('Descrição', area('description', record.description)),
     html`<div class="row">${field('Prazo', input('deadline', 'date', record.deadline))}${field('Status', select('status', record.status || 'todo', opts('goal')))}</div>`
   ], transform: (d, old) => {

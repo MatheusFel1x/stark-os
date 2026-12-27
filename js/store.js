@@ -17,8 +17,20 @@ const emit = () => listeners.forEach(fn => fn());
 export const newId = () => crypto.randomUUID ? crypto.randomUUID()
   : Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
 
+// Padrões aplicados só na leitura: um registro incompleto não derruba o app nem é apagado.
+const SAFE = {
+  tasks: { title: '(sem título)', description: '', priority: 'medium', date: '', time: '', projectId: '', done: false, completedAt: '' },
+  events: { title: '(sem título)', description: '', date: '', start: '00:00', end: '00:00' },
+  projects: { name: '(sem nome)', description: '', color: '#22d3ee', status: 'planned', deadline: '' },
+  goals: { title: '(sem título)', description: '', deadline: '', status: 'todo', progress: 0, history: [] }
+};
+const readable = (c, r) => ({
+  ...SAFE[c], createdAt: '1970-01-01T00:00:00.000Z', updatedAt: '1970-01-01T00:00:00.000Z',
+  ...Object.fromEntries(Object.entries(r).filter(([, v]) => v !== null && v !== undefined))
+});
+
 async function load() {
-  for (const c of COLLECTIONS) state[c] = await db.getAll(c);
+  for (const c of COLLECTIONS) state[c] = (await db.getAll(c)).map(r => readable(c, r));
   const meta = await db.getAll('meta');
   state.settings = { ...DEFAULTS, ...meta.find(m => m.id === 'settings') };
 }

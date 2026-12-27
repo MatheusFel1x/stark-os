@@ -24,7 +24,7 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as profile:
         pg.set_default_timeout(8000)
         pg.on('pageerror', lambda e: errors.append(str(e)))
         pg.on('console', lambda m: m.type == 'error' and errors.append(m.text))
-        pg.goto(URL); pg.wait_for_selector('.stats')
+        pg.goto(URL); pg.wait_for_selector('.dash')
         return c, pg
     ctx, page = launch()
     def go(route):
@@ -39,16 +39,17 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as profile:
     yesterday = str(date.fromisoformat(today) - timedelta(days=1))
 
     check('início vazio, sem dados fictícios', page.inner_text('[data-stat=pending]') == '0' and page.locator('.item').count() == 0)
-    go('projects'); check('PROJECT STARK existe e está vazio', 'PROJECT STARK' in page.inner_text('#view') and '0/0 tarefas' in page.inner_text('#view'))
+    go('projects'); check('PROJECT STARK existe e está vazio', 'PROJECT STARK' in page.inner_text('#view') and 'Sem tarefas' in page.inner_text('#view'))
 
     page.click('#fab'); page.fill('dialog [name=name]', 'Casa'); save()
     check('criar projeto', page.locator('a.card', has_text='Casa').count() == 1)
 
     go('tasks'); page.click('#fab'); page.click('dialog .btn.primary')
+    check('limite do título aplicado no campo', page.get_attribute('dialog [name=title]', 'maxlength') == '140')
     check('validação: título obrigatório', 'Título' in page.inner_text('.formerror'))
     page.fill('dialog [name=title]', 'Revisão <img src=x onerror=alert(1)>'); page.fill('dialog [name=time]', '10:00'); page.click('dialog .btn.primary')
     check('validação: horário exige data', 'data' in page.inner_text('.formerror'))
-    page.fill('dialog [name=date]', yesterday); page.select_option('dialog [name=priority]', 'high'); page.select_option('dialog [name=projectId]', label='Casa'); save()
+    page.fill('dialog [name=date]', yesterday); page.click('dialog label:has([value=high])'); page.select_option('dialog [name=projectId]', label='Casa'); save()
     check('criar tarefa atrasada', page.locator('.task.overdue').count() == 1)
     check('texto do usuário não vira HTML', page.locator('#view img').count() == 0)
     page.locator('.task .body').click(); page.fill('dialog [name=title]', 'Revisão elétrica'); save()
@@ -60,13 +61,13 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as profile:
 
     pri = '.filters [name=priority]'
     go('tasks'); page.fill('[name=q]', 'revisao'); check('pesquisa ignora acentos', page.locator('.task').count() == 1)
-    page.fill('[name=q]', ''); page.select_option(pri, 'medium'); check('filtro por prioridade', page.locator('.task').count() == 1)
+    page.fill('[name=q]', ''); page.click('[data-filters]'); page.select_option(pri, 'medium'); check('filtro por prioridade', page.locator('.task').count() == 1)
     page.select_option(pri, ''); page.select_option('.filters [name=date]', 'today'); check('filtro por data', 'Comprar café' in page.inner_text('#results') and page.locator('.task').count() == 1)
     page.select_option('.filters [name=date]', 'day'); page.fill('[name=day]', yesterday); check('filtro por dia específico', page.locator('.task').count() == 1)
     page.select_option('.filters [name=date]', '')
-    page.locator('.task', has_text='Revisão').locator('.check').click(); page.wait_for_timeout(200)
-    page.select_option('[name=status]', 'done'); check('concluir tarefa', page.locator('.task.done').count() == 1)
-    go('projects'); check('progresso do projeto calculado', '100% · 1/1' in page.locator('a.card', has_text='Casa').inner_text())
+    page.locator('.task', has_text='Revisão').locator('.check').click(); page.wait_for_selector('.toast:has-text("concluída")')
+    page.click('.filters label:has([value=done])'); check('concluir tarefa', page.locator('.task.done').count() == 1)
+    go('projects'); check('progresso do projeto calculado', '1 de 1 tarefa' in page.locator('a.card', has_text='Casa').inner_text())
 
     go('schedule'); page.click('#fab'); page.fill('dialog [name=title]', 'Reunião'); page.fill('dialog [name=start]', '14:00'); page.fill('dialog [name=end]', '13:00'); page.click('dialog .btn.primary')
     check('validação: término após início', 'depois' in page.inner_text('.formerror'))
@@ -111,26 +112,26 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as profile:
     page.set_input_files('[data-file]', str(backup)); page.click('[data-replace]'); page.wait_for_selector('dialog', state='detached')
     go(''); check('importar (substituir)', page.inner_text('[data-stat=pending]') == '1' and ', Teste' in page.inner_text('.hero'))
     go('settings'); page.set_input_files('[data-file]', str(backup)); page.click('[data-merge]'); page.wait_for_selector('dialog', state='detached')
-    go('tasks'); page.select_option('[name=status]', 'all'); check('mesclar não duplica', page.locator('.task').count() == 2)
+    go('tasks'); page.click('.filters label:has([value=all])'); check('mesclar não duplica', page.locator('.task').count() == 2)
 
     page.locator('.task', has_text='café').locator('.body').click(); page.click('[data-delete]'); page.click('dialog.confirm [data-no]')
     check('cancelar exclusão preserva', page.locator('.task').count() == 2)
     page.click('[data-delete]'); page.click('dialog.confirm [data-yes]'); page.wait_for_selector('dialog', state='detached')
     check('excluir tarefa', page.locator('.task').count() == 1)
     go('projects'); page.click('a.card:has-text("Casa")'); page.click('[data-edit=projects]'); page.click('[data-delete]'); page.click('dialog.confirm [data-yes]'); page.wait_for_selector('dialog', state='detached')
-    go('tasks'); page.select_option('[name=status]', 'all'); check('excluir projeto mantém tarefas', page.locator('.task').count() == 1)
+    go('tasks'); page.click('.filters label:has([value=all])'); check('excluir projeto mantém tarefas', page.locator('.task').count() == 1)
     go('schedule'); page.click('.event .body'); page.click('[data-delete]'); page.click('dialog.confirm [data-yes]'); page.wait_for_selector('dialog', state='detached')
     check('excluir compromisso', page.locator('.event').count() == 0)
     go('goals'); page.click('.goal .body'); page.click('[data-delete]'); page.click('dialog.confirm [data-yes]'); page.wait_for_selector('dialog', state='detached')
     check('excluir objetivo', page.locator('.goal').count() == 0)
 
-    page.evaluate('navigator.serviceWorker.ready.then(() => true)'); page.reload(); page.wait_for_selector('#nav a')
+    page.evaluate('navigator.serviceWorker.ready.then(() => true)'); page.reload(); page.wait_for_selector('#nav ul a')
     cdp = ctx.new_cdp_session(page)
     man = cdp.send('Page.getAppManifest'); check('manifest sem erros', not man['errors'])
     inst = [e['errorId'] for e in cdp.send('Page.getInstallabilityErrors')['installabilityErrors']]
     check('critérios de instalação do Chrome ' + str(inst or ''), not [e for e in inst if e != 'in-incognito'])
     srv.shutdown(); srv.server_close(); ctx.set_offline(True)
-    go(''); page.reload(); page.wait_for_selector('.stats')
+    go(''); page.reload(); page.wait_for_selector('.dash')
     check('abre offline (servidor desligado)', page.inner_text('[data-stat=done]') == '1')
     page.fill('.quick input', 'Feita offline'); page.press('.quick input', 'Enter'); page.wait_for_selector('[data-stat=pending]:text-is("1")')
     check('cria tarefa offline', True)
