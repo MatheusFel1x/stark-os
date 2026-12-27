@@ -1,0 +1,37 @@
+
+name: Extract STARK OS
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: write
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Get repository
+        uses: actions/checkout@v4
+
+      - name: Extract application
+        run: |
+          if [ ! -f stark-os-v1.zip ]; then
+            echo "ZIP not found. Nothing to extract."
+            exit 0
+          fi
+
+          mkdir -p /tmp/stark-os
+          unzip -q stark-os-v1.zip -d /tmp/stark-os
+          cp -a /tmp/stark-os/stark-os/. .
+          rm stark-os-v1.zip
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add -A
+          git commit -m "Extract STARK OS application files" || exit 0
+          git push
