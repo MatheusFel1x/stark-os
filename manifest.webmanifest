@@ -1,0 +1,21 @@
+{
+  "id": "./",
+  "name": "STARK OS",
+  "short_name": "STARK OS",
+  "description": "Sistema operacional pessoal de produtividade",
+  "lang": "pt-BR",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0a0e15",
+  "theme_color": "#0a0e15",
+  "icons": [
+    {"src":"icons/icon-192.png","sizes":"192x192","type":"image/png","purpose":"any"},
+    {"src":"icons/icon-512.png","sizes":"512x512","type":"image/png","purpose":"any"},
+    {"src":"icons/maskable-512.png","sizes":"512x512","type":"image/png","purpose":"maskable"}
+  ],
+  "shortcuts": [
+    {"name":"Tarefas","url":"./index.html#/tasks"},
+    {"name":"Agenda","url":"./index.html#/schedule"}
+  ]
+}
