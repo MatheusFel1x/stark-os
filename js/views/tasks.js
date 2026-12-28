@@ -32,7 +32,7 @@ function results() {
   const list = store.state.tasks.filter(t =>
     (filters.status === 'all' || t.done === (filters.status === 'done')) &&
     (!filters.priority || t.priority === filters.priority) &&
-    (!filters.project || (filters.project === 'none' ? !t.projectId : t.projectId === filters.project)) &&
+    (!filters.project || (filters.project === 'none' ? !store.get('projects', t.projectId) : t.projectId === filters.project)) &&
     (!q || fold(`${t.title} ${t.description}`).includes(q)) &&
     (!filters.date ||
       (filters.date === 'overdue' && taskState(t) === 'overdue') ||
@@ -58,7 +58,13 @@ function results() {
 const activeCount = () => ['priority', 'date', 'project'].filter(k => filters[k]).length;
 
 export function render(params) {
-  if ([...params.keys()].length) Object.assign(filters, EMPTY, { status: 'all' }, Object.fromEntries(params));
+  if ([...params.keys()].length) {
+    // só aceita filtros conhecidos, com valores conhecidos
+    const valid = { q: () => true, day: () => true, project: () => true, status: v => ['pending', 'done', 'all'].includes(v),
+      priority: v => ['', 'low', 'medium', 'high'].includes(v), date: v => ['', 'overdue', 'today', 'week', 'none', 'day'].includes(v) };
+    Object.assign(filters, EMPTY, { status: 'all' });
+    for (const [k, v] of params) if (Object.hasOwn(valid, k) && valid[k](v)) filters[k] = v;
+  }
   const select = (name, label, options) => html`<select name="${name}" aria-label="${label}">${options.map(([v, l]) => html`<option value="${v}" ${filters[name] === v ? 'selected' : ''}>${l}</option>`)}</select>`;
   const show = expanded || activeCount() > 0;
   return html`<div class="filters">

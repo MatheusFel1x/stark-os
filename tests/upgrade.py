@@ -30,7 +30,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     check('interface nova carregada', pg.locator('.dayline').count() == 1)
     check('dados da 1.0 preservados', 'Criada na 1.0' in pg.inner_text('#view'))
     keys = pg.evaluate('caches.keys()')
-    check(f'cache antigo removido {keys}', keys == ['stark-os-v1.5.0'])
+    check(f'cache antigo removido {keys}', keys == ['stark-os-v1.6.0'])
     srv.shutdown(); srv.server_close(); ctx.set_offline(True); pg.reload(); pg.wait_for_selector('.dash')
     pg.evaluate('document.fonts.ready.then(()=>true)')
     check('offline com fontes locais', pg.evaluate("document.fonts.check('16px Barlow')") and 'Criada na 1.0' in pg.inner_text('#view'))

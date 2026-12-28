@@ -107,11 +107,12 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as profile:
     page.fill('dialog input', 'APAGAR'); page.click('dialog [data-yes]'); page.wait_for_timeout(300)
     go(''); check('apagar tudo', page.inner_text('[data-stat=pending]') == '0' and page.inner_text('[data-stat=done]') == '0')
     go('settings')
-    bad = pathlib.Path(profile) / 'bad.json'; bad.write_text('{"app":"stark-os","schema":1,"data":{"tasks":[{"id":"1"}],"events":[],"projects":[],"goals":[]}}')
+    bad = pathlib.Path(profile) / 'bad.json'; bad.write_text('{"app":"stark-os","schema":1,"data":{"tasks":[]}}')  # arquivo truncado
     page.set_input_files('[data-file]', str(bad)); page.wait_for_selector('.toast.error'); check('backup inválido é recusado', page.locator('dialog').count() == 0)
-    page.set_input_files('[data-file]', str(backup)); page.click('[data-replace]'); page.wait_for_selector('dialog', state='detached')
+    page.set_input_files('[data-file]', str(backup)); page.click('[data-replace]'); page.fill('dialog.confirm input', 'SUBSTITUIR'); page.click('dialog.confirm [data-yes]')
+    page.wait_for_selector('dialog.report'); page.click('dialog.report [data-close]'); page.wait_for_selector('dialog', state='detached')
     go(''); check('importar (substituir)', page.inner_text('[data-stat=pending]') == '1' and ', Teste' in page.inner_text('.hero'))
-    go('settings'); page.set_input_files('[data-file]', str(backup)); page.click('[data-merge]'); page.wait_for_selector('dialog', state='detached')
+    go('settings'); page.set_input_files('[data-file]', str(backup)); page.click('[data-merge]'); page.wait_for_selector('dialog.report'); page.click('dialog.report [data-close]'); page.wait_for_selector('dialog', state='detached')
     go('tasks'); page.click('.filters label:has([value=all])'); check('mesclar não duplica', page.locator('.task').count() == 2)
 
     page.locator('.task', has_text='café').locator('.body').click(); page.click('[data-delete]'); page.click('dialog.confirm [data-no]')
@@ -140,7 +141,7 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as profile:
         page.click(f'#nav a.nav-{r or "home"}'); page.wait_for_timeout(100)
         check(f'navegação no computador: {t}', page.inner_text('h1') == t and overflow() <= 0)
     go(''); shot('computador.png')
-    errors = [e for e in errors if 'Item 1 de "tasks" inválido' not in e]  # erro esperado do backup inválido
+    errors = [e for e in errors if 'Backup incompleto' not in e]  # erro esperado do arquivo truncado
     check('sem erros no console ' + '; '.join(errors), not errors)
     ctx.close()
 

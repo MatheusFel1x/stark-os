@@ -66,6 +66,8 @@ function form({ collection, record, noun, fields, canDelete = true, transform = 
 
 export function taskForm(record = {}) {
   const projects = [['', 'Sem projeto'], ...store.state.projects.map(p => [p.id, p.name])];
+  // vínculo com um projeto que não está aqui (ex.: em quarentena) não é apagado ao editar
+  if (record.projectId && !store.get('projects', record.projectId)) projects.push([record.projectId, 'Projeto não encontrado']);
   form({ collection: 'tasks', record, noun: 'tarefa', fields: [
     field('Título', input('title', 'text', record.title, html`maxlength="140" autocomplete="off"`)),
     field('Descrição', area('description', record.description)),
@@ -109,13 +111,14 @@ export function goalForm(record = {}) {
 
 export function progressForm(goal) {
   const dlg = openDialog('Registrar progresso', html`<form novalidate><p>${goal.title}</p>
-    <label>Progresso: <output>${goal.progress}%</output><input type="range" name="progress" min="0" max="100" step="5" value="${goal.progress}"></label>
+    <label>Progresso: <output>${goal.progress}%</output><input type="range" name="progress" min="0" max="100" step="1" value="${goal.progress}"></label>
     <label>Anotação (opcional)<textarea name="note" rows="2" maxlength="500"></textarea></label>
     <p class="formerror" role="alert"></p>
     <div class="actions"><button type="button" class="btn" data-close>Cancelar</button><button class="btn primary">Registrar</button></div></form>
     ${goal.history.length ? html`<h3>Histórico</h3><ul class="history">${[...goal.history].reverse().map(h =>
       html`<li><b>${h.progress}%</b> <span>${new Date(h.at).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</span> ${h.note}</li>`)}</ul>` : ''}`);
   const f = dlg.el.querySelector('form');
+  const at = new Date().toISOString(); // fixo por janela: repetir após erro não duplica a anotação
   f.addEventListener('input', () => { f.querySelector('output').textContent = f.progress.value + '%'; });
   f.addEventListener('submit', async e => {
     e.preventDefault();
@@ -127,7 +130,7 @@ export function progressForm(goal) {
       if (!g) throw new Error('Este objetivo foi excluído.');
       const progress = Number(f.progress.value);
       const status = progress === 100 ? 'done' : g.status === 'done' || (g.status === 'todo' && progress) ? 'active' : g.status;
-      await store.save('goals', { ...g, progress, status, history: [...g.history, { at: new Date().toISOString(), progress, note: f.note.value.trim() }] });
+      await store.recordProgress(goal.id, { at, progress, note: f.note.value.trim() }, { status });
       dlg.close();
       toast('Progresso registrado');
     } catch (err) { f.querySelector('.formerror').textContent = err.message; button.disabled = false; }

@@ -1,9 +1,9 @@
 // Ao publicar uma alteração no app, aumente a versão.
-const CACHE = 'stark-os-v1.5.0';
+const CACHE = 'stark-os-v1.6.0';
 const FILES = [
   './', './index.html', './manifest.webmanifest', './css/tokens.css', './css/base.css', './css/components.css', './css/layout.css', './css/views.css',
   './fonts/barlow-400.woff2', './fonts/barlow-500.woff2', './fonts/barlow-600.woff2', './fonts/barlow-sc-500.woff2', './fonts/barlow-sc-600.woff2',
-  './js/boot.js', './js/app.js', './js/db.js', './js/store.js', './js/ui.js', './js/utils.js', './js/forms.js',
+  './js/boot.js', './js/app.js', './js/db.js', './js/store.js', './js/ui.js', './js/utils.js', './js/forms.js', './js/rules.js', './js/backup.js', './js/quickadd.js',
   './js/views/dashboard.js', './js/views/tasks.js', './js/views/schedule.js',
   './js/views/projects.js', './js/views/goals.js', './js/views/settings.js',
   './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png'

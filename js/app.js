@@ -15,7 +15,10 @@ const $ = id => document.getElementById(id);
 const route = () => {
   const [path, query] = location.hash.replace(/^#\/?/, '').split('?');
   const [name, id] = path.split('/');
-  return { name: routes[name] ? name : '', id: id ? decodeURIComponent(id) : '', params: new URLSearchParams(query) };
+  // endereço digitado errado nunca derruba o app
+  let decoded = id || '';
+  try { decoded = decodeURIComponent(decoded); } catch { /* mantém como veio: não encontrará nada */ }
+  return { name: Object.hasOwn(routes, name) ? name : '', id: decoded, params: new URLSearchParams(query) };
 };
 
 function applySettings() {
@@ -47,12 +50,17 @@ function render() {
   // elemento novo a cada render: evita ouvintes duplicados
   const old = $('view'), main = old.cloneNode(false);
   const path = `${name}/${id}`;
+  const restore = path === lastPath ? keepTyped(old) : null;
   main.classList.toggle('enter', path !== lastPath);
   lastPath = path;
   const focused = document.activeElement?.dataset?.toggle;
   main.innerHTML = view.render(params, id).toString();
   old.replaceWith(main);
   view.mount?.(main, render);
+  restore?.(main);
+  const banner = $('banner');
+  banner.hidden = !store.readOnly();
+  banner.textContent = store.readOnly() ? 'Estes dados foram criados por uma versão mais nova do STARK OS. O app está em somente leitura: nada será alterado. Atualize o app; você ainda pode exportar um backup em Ajustes.' : '';
   if (focused) [...main.querySelectorAll('[data-toggle]')].find(b => b.dataset.toggle === focused)?.focus();
   const fab = $('fab');
   const create = { tasks: taskForm, schedule: () => eventForm({ date: schedule.view.date || store.today() }), projects: id ? () => taskForm({ projectId: id }) : () => projectForm(), goals: goalForm }[name];
@@ -67,6 +75,28 @@ function render() {
   side.innerHTML = html`${icon('plus')}${create ? label : 'Nova tarefa'}`.toString();
   side.onclick = e => { e.stopPropagation(); (create || taskForm)(); };
   // no início, os atalhos da própria tela substituem o botão flutuante
+}
+
+// Guarda o que está sendo digitado para devolver depois de redesenhar a tela.
+function keepTyped(view) {
+  const FORMS = ['form[data-quick]', 'form[data-settings]', '.filters'];
+  const typed = [], active = document.activeElement;
+  let focus = null;
+  for (const form of FORMS) view.querySelector(form)?.querySelectorAll('input, select').forEach(el => {
+    const at = `${form} [name="${el.name}"]`;
+    const toggle = el.type === 'checkbox' || el.type === 'radio';
+    if (el === active) focus = { at, start: el.selectionStart, end: el.selectionEnd };
+    if (form === '.filters') return; // os filtros já ficam guardados pela própria tela
+    if (toggle ? el.checked !== el.defaultChecked : el.tagName === 'SELECT' ? [...el.options].some(o => o.selected !== o.defaultSelected) : el.value !== el.defaultValue)
+      typed.push({ at, value: el.value, checked: el.checked, toggle });
+  });
+  return next => {
+    typed.forEach(t => { const el = next.querySelector(t.at); if (el) t.toggle ? el.checked = t.checked : el.value = t.value; });
+    const el = focus && next.querySelector(focus.at);
+    if (!el) return;
+    el.focus();
+    if (focus.start != null) el.setSelectionRange(focus.start, focus.end);
+  };
 }
 
 const still = () => !store.state.settings.motion || matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -106,7 +136,13 @@ function registerSW() {
   if (!('serviceWorker' in navigator)) return;
   const had = !!navigator.serviceWorker.controller;
   let reloading = false;
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !reloading) { reloading = true; location.reload(); } });
+  const reload = () => { reloading = true; location.reload(); };
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!had || reloading) return;
+    // outra aba pediu a atualização: não descarta um formulário aberto nem um texto digitado
+    const busy = document.querySelector('dialog') || [...document.querySelectorAll('form[data-quick] input')].some(i => i.value);
+    busy ? toast('Nova versão pronta', { label: 'Recarregar', action: reload }) : reload();
+  });
   navigator.serviceWorker.register('sw.js').then(reg => {
     const offer = w => toast('Nova versão disponível', { label: 'Atualizar', action: () => w.postMessage('skipWaiting') });
     if (reg.waiting && had) offer(reg.waiting);

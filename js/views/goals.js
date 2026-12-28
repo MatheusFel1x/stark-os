@@ -37,7 +37,7 @@ export function mount(root) {
     if (c) {
       const g = store.get('goals', c.dataset.complete);
       c.disabled = true;
-      try { await store.save('goals', { ...g, status: 'done', history: [...g.history, { at: new Date().toISOString(), progress: 100, note: 'Concluído' }] }); }
+      try { await store.recordProgress(g.id, { at: new Date().toISOString(), progress: 100, note: 'Concluído' }, { status: 'done' }); }
       catch (err) { c.disabled = false; report(err); }
     }
   });

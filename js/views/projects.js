@@ -1,5 +1,6 @@
 import * as store from '../store.js';
-import { html, icon, ring, toast, report } from '../ui.js';
+import { html, icon, ring } from '../ui.js';
+import { quickAdd } from '../quickadd.js';
 import { formatDate, byDue, toISO, relDay, plural } from '../utils.js';
 import { LABELS } from '../forms.js';
 import { taskRow } from './tasks.js';
@@ -44,7 +45,7 @@ export function render(params, id) {
   const order = { active: 0, planned: 1, paused: 2, done: 3 };
   const stark = store.get('projects', store.STARK_ID);
   const list = store.state.projects.filter(p => p.id !== store.STARK_ID).sort((a, b) => order[a.status] - order[b.status] || a.name.localeCompare(b.name));
-  return html`<div class="cards">${projectCard(stark)}</div>
+  return html`<div class="cards">${stark ? projectCard(stark) : ''}</div>
     <h3 class="section-title">Meus projetos</h3><div class="cards">${list.length ? list.map(projectCard) : html`<div class="empty">Nenhum projeto pessoal ainda.<br><button class="btn primary" data-new="projects">Criar projeto</button></div>`}</div>`;
 }
 
@@ -53,14 +54,6 @@ export function mount(root, rerender) {
     const b = e.target.closest('[data-tab]');
     if (b) { tab = b.dataset.tab; rerender(); }
   });
-  const f = root.querySelector('form[data-quick]');
-  f?.addEventListener('submit', async e => {
-    e.preventDefault();
-    const button = f.querySelector('button'), value = f.title.value.trim();
-    if (button.disabled) return;
-    if (!value) return toast('Digite o título da tarefa.', { error: true });
-    button.disabled = true; button.textContent = 'Salvando…';
-    try { await store.save('tasks', { title: value, projectId: f.dataset.quick }); toast('Tarefa adicionada'); }
-    catch (err) { button.disabled = false; button.textContent = 'Adicionar'; report(err); }
-  });
+  const id = root.querySelector('form[data-quick]')?.dataset.quick;
+  if (id) quickAdd(root, `project:${id}`, () => ({ projectId: id }), 'Tarefa adicionada');
 }

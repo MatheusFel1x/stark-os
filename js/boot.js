@@ -3,13 +3,8 @@
   let ready = false, shown = false;
   const view = () => document.getElementById('view');
 
-  function read(store, db) {
-    return new Promise((res, rej) => {
-      const q = db.transaction(store).objectStore(store).getAll();
-      q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error);
-    });
-  }
   // Exportação de emergência: lê o banco diretamente, sem usar o restante do app.
+  // Percorre todas as stores que existirem, inclusive as de versões mais novas.
   async function rescue() {
     const db = await new Promise((res, rej) => {
       const q = indexedDB.open('stark-os');
@@ -17,12 +12,23 @@
       q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error);
       setTimeout(() => rej(new Error('sem resposta')), 8000);
     });
-    const data = {};
-    for (const s of ['tasks', 'events', 'projects', 'goals']) data[s] = await read(s, db);
-    const settings = (await read('meta', db)).find(m => m.id === 'settings') || {};
+    const all = {};
+    for (const name of db.objectStoreNames) all[name] = await new Promise((res, rej) => {
+      const q = db.transaction(name).objectStore(name).getAll();
+      q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error);
+    });
     db.close();
+    const meta = all.meta || [], find = id => meta.find(m => m.id === id) || {};
+    const { id, lastBackup, ...settings } = find('settings');
+    const data = { tasks: [], events: [], projects: [], goals: [] }, extraStores = { ...find('held-stores').stores };
+    for (const [name, rows] of Object.entries(all))
+      if (name in data) data[name] = rows;
+      else if (name !== 'meta') extraStores[name] = [...new Map([...[].concat(extraStores[name] || []), ...rows].map(r => [JSON.stringify(r), r])).values()];
+    const backup = { app: 'stark-os', schema: 1, exportedAt: new Date().toISOString(), settings, data,
+      quarantine: find('quarantine').items || [], extraStores,
+      meta: meta.filter(m => !['settings', 'quarantine', 'held-stores', 'pre-replace'].includes(m.id)) };
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([JSON.stringify({ app: 'stark-os', schema: 1, exportedAt: new Date().toISOString(), settings, data }, null, 2)], { type: 'application/json' }));
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' }));
     a.download = 'stark-os-backup-emergencia.json';
     a.click();
   }

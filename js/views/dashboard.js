@@ -1,5 +1,6 @@
 import * as store from '../store.js';
-import { html, icon, toast, report } from '../ui.js';
+import { html, icon } from '../ui.js';
+import { quickAdd } from '../quickadd.js';
 import { longDate, formatDate, nowTime, taskState, byDue, addDays, toISO, toMinutes, plural, weekdayShort } from '../utils.js';
 import { taskRow } from './tasks.js';
 import { eventRow } from './schedule.js';
@@ -96,20 +97,5 @@ export function render() {
 }
 
 export function mount(root) {
-  const f = root.querySelector('[data-quick]');
-  let busy = false;
-  f.addEventListener('submit', async e => {
-    e.preventDefault();
-    const value = f.title.value.trim();
-    if (!value) return toast('Digite o título da tarefa.', { error: true });
-    if (busy) return;
-    busy = true;
-    const button = f.querySelector('button');
-    button.disabled = true; button.textContent = 'Salvando…';
-    f.title.value = '';
-    try { await store.save('tasks', { title: value, date: store.today(), priority: 'medium' }); toast('Tarefa criada para hoje'); }
-    catch (err) { f.title.value = value; report(err); }
-    button.disabled = false; button.textContent = 'Adicionar';
-    busy = false;
-  });
+  quickAdd(root, 'home', () => ({ date: store.today(), priority: 'medium' }), 'Tarefa criada para hoje');
 }
